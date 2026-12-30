@@ -30,43 +30,33 @@ echo "[2/4] Ad-hoc signing $APP_DIR..."
 codesign --force --deep --sign - --identifier "$PLIST_LABEL" "$APP_DIR" >/dev/null
 
 echo "[3/4] Writing LaunchAgent plist to $PLIST_PATH..."
-cat > "$PLIST_PATH" <<EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>Label</key>
-    <string>$PLIST_LABEL</string>
-    <key>LimitLoadToSessionType</key>
-    <string>Aqua</string>
-    <key>ProgramArguments</key>
-    <array>
-        <string>$BIN_PATH</string>
-        <string>--english</string>
-        <string>$ENGLISH_ID</string>
-        <string>--chinese</string>
-        <string>$CHINESE_ID</string>
-        <string>--candidate-owner</string>
-        <string>$CANDIDATE_OWNER</string>
-        <string>--max-tap-ms</string>
-        <string>$MAX_TAP_MS</string>
-        <string>--commit-delay-ms</string>
-        <string>$COMMIT_DELAY_MS</string>
-    </array>
-    <key>RunAtLoad</key>
-    <true/>
-    <key>KeepAlive</key>
-    <dict>
-        <key>SuccessfulExit</key>
-        <false/>
-    </dict>
-    <key>StandardOutPath</key>
-    <string>$LOG_PATH</string>
-    <key>StandardErrorPath</key>
-    <string>$LOG_PATH</string>
-</dict>
-</plist>
-EOF
+python3 - "$PLIST_PATH" "$PLIST_LABEL" "$BIN_PATH" "$ENGLISH_ID" "$CHINESE_ID" "$CANDIDATE_OWNER" "$MAX_TAP_MS" "$COMMIT_DELAY_MS" "$LOG_PATH" <<'PY'
+import plistlib
+import sys
+
+_, plist_path, label, bin_path, english_id, chinese_id, candidate_owner, max_tap_ms, commit_delay_ms, log_path = sys.argv
+
+payload = {
+    "Label": label,
+    "LimitLoadToSessionType": "Aqua",
+    "ProgramArguments": [
+        bin_path,
+        "--english", english_id,
+        "--chinese", chinese_id,
+        "--candidate-owner", candidate_owner,
+        "--max-tap-ms", max_tap_ms,
+        "--commit-delay-ms", commit_delay_ms,
+    ],
+    "RunAtLoad": True,
+    "KeepAlive": {"SuccessfulExit": False},
+    "StandardOutPath": log_path,
+    "StandardErrorPath": log_path,
+}
+
+with open(plist_path, "wb") as f:
+    plistlib.dump(payload, f, fmt=plistlib.FMT_XML, sort_keys=False)
+PY
+plutil -lint "$PLIST_PATH" >/dev/null
 
 echo "[4/4] Loading LaunchAgent..."
 UID_NUM="$(id -u)"
